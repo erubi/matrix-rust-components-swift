@@ -1187,14 +1187,6 @@ public protocol ClientProtocol: AnyObject, Sendable {
     
     func getMediaThumbnail(mediaSource: MediaSource, width: UInt64, height: UInt64, animated: Bool) async throws  -> Data
     
-    /**
-     * Gets the rooms the current user shares with `user_id`.
-     *
-     * Pass the `next_batch` of a previous result as `from` to get the next
-     * batch, or `None` for the first one.
-     */
-    func getMutualRooms(userId: String, from: String?) async throws  -> MutualRooms
-    
     func getNotificationSettings() async  -> NotificationSettings
     
     func getProfile(userId: String) async throws  -> UserProfile
@@ -1296,11 +1288,6 @@ public protocol ClientProtocol: AnyObject, Sendable {
      * LiveKit support.
      */
     func isLivekitRtcSupported() async throws  -> Bool
-    
-    /**
-     * Checks if the server supports the mutual rooms API.
-     */
-    func isMutualRoomsApiSupported() async throws  -> Bool
     
     /**
      * Checks if the server supports the Profiles sliding sync extension.
@@ -2876,28 +2863,6 @@ open func getMediaThumbnail(mediaSource: MediaSource, width: UInt64, height: UIn
         )
 }
     
-    /**
-     * Gets the rooms the current user shares with `user_id`.
-     *
-     * Pass the `next_batch` of a previous result as `from` to get the next
-     * batch, or `None` for the first one.
-     */
-open func getMutualRooms(userId: String, from: String?)async throws  -> MutualRooms  {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_matrix_sdk_ffi_fn_method_client_get_mutual_rooms(
-                        self.uniffiCloneHandle(),FfiConverterString.lower(userId),FfiConverterOptionString.lower(from)
-                )
-            },
-            pollFunc: ffi_matrix_sdk_ffi_rust_future_poll_rust_buffer,
-            completeFunc: ffi_matrix_sdk_ffi_rust_future_complete_rust_buffer,
-            freeFunc: ffi_matrix_sdk_ffi_rust_future_free_rust_buffer,
-            liftFunc: FfiConverterTypeMutualRooms_lift,
-            errorHandler: FfiConverterTypeClientError_lift
-        )
-}
-    
 open func getNotificationSettings()async  -> NotificationSettings  {
     return
         try!  await uniffiRustCallAsync(
@@ -3202,25 +3167,6 @@ open func isLivekitRtcSupported()async throws  -> Bool  {
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
                 uniffi_matrix_sdk_ffi_fn_method_client_is_livekit_rtc_supported(
-                        self.uniffiCloneHandle()
-                )
-            },
-            pollFunc: ffi_matrix_sdk_ffi_rust_future_poll_i8,
-            completeFunc: ffi_matrix_sdk_ffi_rust_future_complete_i8,
-            freeFunc: ffi_matrix_sdk_ffi_rust_future_free_i8,
-            liftFunc: FfiConverterBool.lift,
-            errorHandler: FfiConverterTypeClientError_lift
-        )
-}
-    
-    /**
-     * Checks if the server supports the mutual rooms API.
-     */
-open func isMutualRoomsApiSupported()async throws  -> Bool  {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_matrix_sdk_ffi_fn_method_client_is_mutual_rooms_api_supported(
                         self.uniffiCloneHandle()
                 )
             },
@@ -5254,10 +5200,7 @@ public protocol ClientBuilderProtocol: AnyObject, Sendable {
      * notification process for example.
      *
      * It disables the Event Cache and the Latest Events, see
-     * [`matrix_sdk::ClientBuilder::with_event_cache`]. With a SQLite store,
-     * it also stops existing databases from being converted to incremental
-     * auto-vacuum, see
-     * `matrix_sdk_sqlite::SqliteStoreConfig::convert_to_incremental_auto_vacuum`.
+     * [`matrix_sdk::ClientBuilder::with_event_cache`].
      */
     func systemIsMemoryConstrained()  -> ClientBuilder
     
@@ -5712,10 +5655,7 @@ open func sqliteStore(config: SqliteStoreBuilder) -> ClientBuilder  {
      * notification process for example.
      *
      * It disables the Event Cache and the Latest Events, see
-     * [`matrix_sdk::ClientBuilder::with_event_cache`]. With a SQLite store,
-     * it also stops existing databases from being converted to incremental
-     * auto-vacuum, see
-     * `matrix_sdk_sqlite::SqliteStoreConfig::convert_to_incremental_auto_vacuum`.
+     * [`matrix_sdk::ClientBuilder::with_event_cache`].
      */
 open func systemIsMemoryConstrained() -> ClientBuilder  {
     return try!  FfiConverterTypeClientBuilder_lift(try! rustCall() {
@@ -6143,12 +6083,11 @@ public protocol EncryptionProtocol: AnyObject, Sendable {
     func backupStateListener(listener: BackupStateListener)  -> TaskHandle
     
     /**
-     * Build a fresh dehydrated device, encrypt it with the supplied
-     * dehydration key, and upload it to the homeserver. Returns the new device
-     * ID.
+     * Build a fresh dehydrated device, encrypt it with the supplied pickle
+     * key, and upload it to the homeserver. Returns the new device ID.
      *
-     * The dehydration key is a 32-byte secret, base64 encoded. Callers are
-     * responsible for storing the dehydration key safely (typically in Secret
+     * The pickle key is a 32-byte secret, base64 encoded. Callers are
+     * responsible for storing the pickle key safely (typically in Secret
      * Storage via [`Encryption::start_dehydrated_devices`]).
      */
     func createDehydratedDevice(displayName: String?, pickleKey: String) async throws  -> String
@@ -6278,9 +6217,8 @@ public protocol EncryptionProtocol: AnyObject, Sendable {
     func resetRecoveryKey() async throws  -> String
     
     /**
-     * Start using dehydrated devices for this client, resolving the
-     * dehydration key through Secret Storage and scheduling weekly
-     * rotation.
+     * Start using dehydrated devices for this client, resolving the pickle key
+     * through Secret Storage and scheduling weekly rotation.
      *
      * The Rust-side copy of the recovery key is zeroized after Secret Storage
      * has been unlocked; the caller keeps responsibility for the string it
@@ -6431,12 +6369,11 @@ open func backupStateListener(listener: BackupStateListener) -> TaskHandle  {
 }
     
     /**
-     * Build a fresh dehydrated device, encrypt it with the supplied
-     * dehydration key, and upload it to the homeserver. Returns the new device
-     * ID.
+     * Build a fresh dehydrated device, encrypt it with the supplied pickle
+     * key, and upload it to the homeserver. Returns the new device ID.
      *
-     * The dehydration key is a 32-byte secret, base64 encoded. Callers are
-     * responsible for storing the dehydration key safely (typically in Secret
+     * The pickle key is a 32-byte secret, base64 encoded. Callers are
+     * responsible for storing the pickle key safely (typically in Secret
      * Storage via [`Encryption::start_dehydrated_devices`]).
      */
 open func createDehydratedDevice(displayName: String?, pickleKey: String)async throws  -> String  {
@@ -6857,9 +6794,8 @@ open func resetRecoveryKey()async throws  -> String  {
 }
     
     /**
-     * Start using dehydrated devices for this client, resolving the
-     * dehydration key through Secret Storage and scheduling weekly
-     * rotation.
+     * Start using dehydrated devices for this client, resolving the pickle key
+     * through Secret Storage and scheduling weekly rotation.
      *
      * The Rust-side copy of the recovery key is zeroized after Secret Storage
      * has been unlocked; the caller keeps responsibility for the string it
@@ -11890,7 +11826,7 @@ public protocol RoomProtocol: AnyObject, Sendable {
     func subscribeToKnockRequests(listener: KnockRequestsListener) async throws  -> TaskHandle
     
     /**
-     * Subscribe to the updates of this room's members.
+     * Subscribe to changes of this room's members.
      *
      * The listener is called whenever something happened that may change the
      * members returned by [`Room::members_no_sync`]:
@@ -11898,8 +11834,7 @@ public protocol RoomProtocol: AnyObject, Sendable {
      * - an `m.room.member` state event is received in a sync response,
      * - an `m.room.power_levels` state event is received in a sync response,
      * as it changes the members' power levels and roles,
-     * - the global profile of one of the members changes,
-     * - the whole list of members is reloaded from the homeserver.
+     * - the global profile of one of the members changes.
      *
      * The listener carries no payload: the members should be reloaded with
      * [`Room::members_no_sync`] when it is called. A reload may find that
@@ -11910,7 +11845,7 @@ public protocol RoomProtocol: AnyObject, Sendable {
      *
      * Use the returned [`TaskHandle`] to cancel the subscription.
      */
-    func subscribeToMembersUpdates(listener: RoomMembersUpdatesListener)  -> TaskHandle
+    func subscribeToMembersChanges(listener: RoomMembersChangesListener)  -> TaskHandle
     
     func subscribeToRoomInfoUpdates(listener: RoomInfoListener)  -> TaskHandle
     
@@ -13959,7 +13894,7 @@ open func subscribeToKnockRequests(listener: KnockRequestsListener)async throws 
 }
     
     /**
-     * Subscribe to the updates of this room's members.
+     * Subscribe to changes of this room's members.
      *
      * The listener is called whenever something happened that may change the
      * members returned by [`Room::members_no_sync`]:
@@ -13967,8 +13902,7 @@ open func subscribeToKnockRequests(listener: KnockRequestsListener)async throws 
      * - an `m.room.member` state event is received in a sync response,
      * - an `m.room.power_levels` state event is received in a sync response,
      * as it changes the members' power levels and roles,
-     * - the global profile of one of the members changes,
-     * - the whole list of members is reloaded from the homeserver.
+     * - the global profile of one of the members changes.
      *
      * The listener carries no payload: the members should be reloaded with
      * [`Room::members_no_sync`] when it is called. A reload may find that
@@ -13979,12 +13913,12 @@ open func subscribeToKnockRequests(listener: KnockRequestsListener)async throws 
      *
      * Use the returned [`TaskHandle`] to cancel the subscription.
      */
-open func subscribeToMembersUpdates(listener: RoomMembersUpdatesListener) -> TaskHandle  {
+open func subscribeToMembersChanges(listener: RoomMembersChangesListener) -> TaskHandle  {
     return try!  FfiConverterTypeTaskHandle_lift(try! rustCall() {
         uniffiCallStatus in
-    uniffi_matrix_sdk_ffi_fn_method_room_subscribe_to_members_updates(
+    uniffi_matrix_sdk_ffi_fn_method_room_subscribe_to_members_changes(
             self.uniffiCloneHandle(),
-        FfiConverterCallbackInterfaceRoomMembersUpdatesListener_lower(listener),uniffiCallStatus
+        FfiConverterCallbackInterfaceRoomMembersChangesListener_lower(listener),uniffiCallStatus
     )
 })
 }
@@ -19227,6 +19161,16 @@ public protocol SqliteStoreBuilderProtocol: AnyObject, Sendable {
      */
     func poolMaxSize(poolMaxSize: UInt32?)  -> SqliteStoreBuilder
     
+    /**
+     * Tell the client that the system is memory constrained, like in a
+     * push notification process for example.
+     *
+     * So far, at the time of writing (2025-04-07), it changes the defaults
+     * of [`SqliteStoreConfig`]. Please check
+     * [`SqliteStoreConfig::with_low_memory_config`].
+     */
+    func systemIsMemoryConstrained()  -> SqliteStoreBuilder
+    
 }
 /**
  * A builder for configuring a Sqlite session store.
@@ -19415,6 +19359,23 @@ open func poolMaxSize(poolMaxSize: UInt32?) -> SqliteStoreBuilder  {
     uniffi_matrix_sdk_ffi_fn_method_sqlitestorebuilder_pool_max_size(
             self.uniffiCloneHandle(),
         FfiConverterOptionUInt32.lower(poolMaxSize),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Tell the client that the system is memory constrained, like in a
+     * push notification process for example.
+     *
+     * So far, at the time of writing (2025-04-07), it changes the defaults
+     * of [`SqliteStoreConfig`]. Please check
+     * [`SqliteStoreConfig::with_low_memory_config`].
+     */
+open func systemIsMemoryConstrained() -> SqliteStoreBuilder  {
+    return try!  FfiConverterTypeSqliteStoreBuilder_lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_matrix_sdk_ffi_fn_method_sqlitestorebuilder_system_is_memory_constrained(
+            self.uniffiCloneHandle(),uniffiCallStatus
     )
 })
 }
@@ -22267,6 +22228,17 @@ public protocol UserIdentityProtocol: AnyObject, Sendable {
     func pin() async throws 
     
     /**
+     * Manually verify this identity.
+     *
+     * For another user, this signs their Master key with our User-signing key
+     * and uploads the signature, so every device of ours trusts them. It
+     * fails if this device doesn't hold the private part of the User-signing
+     * key. Callers should first check that [`UserIdentity::master_key()`]
+     * is the key the user compared out of band.
+     */
+    func verify() async throws 
+    
+    /**
      * True if we verified this identity at some point in the past.
      *
      * To reset this latch back to `false`, one must call
@@ -22405,6 +22377,31 @@ open func pin()async throws   {
         try  await uniffiRustCallAsync(
             rustFutureFunc: {
                 uniffi_matrix_sdk_ffi_fn_method_useridentity_pin(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_matrix_sdk_ffi_rust_future_poll_void,
+            completeFunc: ffi_matrix_sdk_ffi_rust_future_complete_void,
+            freeFunc: ffi_matrix_sdk_ffi_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeClientError_lift
+        )
+}
+    
+    /**
+     * Manually verify this identity.
+     *
+     * For another user, this signs their Master key with our User-signing key
+     * and uploads the signature, so every device of ours trusts them. It
+     * fails if this device doesn't hold the private part of the User-signing
+     * key. Callers should first check that [`UserIdentity::master_key()`]
+     * is the key the user compared out of band.
+     */
+open func verify()async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_matrix_sdk_ffi_fn_method_useridentity_verify(
                         self.uniffiCloneHandle()
                 )
             },
@@ -26405,85 +26402,6 @@ public func FfiConverterTypeMsgLikeContent_lift(_ buf: RustBuffer) throws -> Msg
 #endif
 public func FfiConverterTypeMsgLikeContent_lower(_ value: MsgLikeContent) -> RustBuffer {
     return FfiConverterTypeMsgLikeContent.lower(value)
-}
-
-
-/**
- * A batch of the rooms the current user shares with another user.
- */
-public struct MutualRooms: Equatable, Hashable {
-    /**
-     * The total number of shared rooms, across all batches.
-     */
-    public var count: UInt64
-    /**
-     * The IDs of the shared rooms in this batch.
-     */
-    public var joined: [String]
-    /**
-     * The token to pass as `from` to get the next batch, if there is one.
-     */
-    public var nextBatch: String?
-
-    // Default memberwise initializers are never public by default, so we
-    // declare one manually.
-    public init(
-        /**
-         * The total number of shared rooms, across all batches.
-         */count: UInt64, 
-        /**
-         * The IDs of the shared rooms in this batch.
-         */joined: [String], 
-        /**
-         * The token to pass as `from` to get the next batch, if there is one.
-         */nextBatch: String?) {
-        self.count = count
-        self.joined = joined
-        self.nextBatch = nextBatch
-    }
-
-    
-
-    
-}
-
-#if compiler(>=6)
-extension MutualRooms: Sendable {}
-#endif
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public struct FfiConverterTypeMutualRooms: FfiConverterRustBuffer {
-    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> MutualRooms {
-        return
-            try MutualRooms(
-                count: FfiConverterUInt64.read(from: &buf), 
-                joined: FfiConverterSequenceString.read(from: &buf), 
-                nextBatch: FfiConverterOptionString.read(from: &buf)
-        )
-    }
-
-    public static func write(_ value: MutualRooms, into buf: inout [UInt8]) {
-        FfiConverterUInt64.write(value.count, into: &buf)
-        FfiConverterSequenceString.write(value.joined, into: &buf)
-        FfiConverterOptionString.write(value.nextBatch, into: &buf)
-    }
-}
-
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeMutualRooms_lift(_ buf: RustBuffer) throws -> MutualRooms {
-    return try FfiConverterTypeMutualRooms.lift(buf)
-}
-
-#if swift(>=5.8)
-@_documentation(visibility: private)
-#endif
-public func FfiConverterTypeMutualRooms_lower(_ value: MutualRooms) -> RustBuffer {
-    return FfiConverterTypeMutualRooms.lower(value)
 }
 
 
@@ -31498,8 +31416,8 @@ public func FfiConverterTypeSpaceRoom_lower(_ value: SpaceRoom) -> RustBuffer {
  */
 public struct StartDehydratedDevicesSettings: Equatable, Hashable {
     /**
-     * Force generation of a fresh random dehydration key on start, replacing
-     * any existing entry in Secret Storage and the local cache.
+     * Force generation of a fresh random pickle key on start, replacing any
+     * existing entry in Secret Storage and the local cache.
      */
     public var createNewKey: Bool
     /**
@@ -31508,7 +31426,7 @@ public struct StartDehydratedDevicesSettings: Equatable, Hashable {
      */
     public var rehydrate: Bool
     /**
-     * If `true`, the call becomes a no-op when no dehydration key is cached
+     * If `true`, the call becomes a no-op when no pickle key is cached
      * locally.
      */
     public var onlyIfKeyCached: Bool
@@ -31517,15 +31435,15 @@ public struct StartDehydratedDevicesSettings: Equatable, Hashable {
     // declare one manually.
     public init(
         /**
-         * Force generation of a fresh random dehydration key on start, replacing
-         * any existing entry in Secret Storage and the local cache.
+         * Force generation of a fresh random pickle key on start, replacing any
+         * existing entry in Secret Storage and the local cache.
          */createNewKey: Bool = false, 
         /**
          * Whether to attempt to rehydrate the existing dehydrated device, if any,
          * before creating the next one.
          */rehydrate: Bool = true, 
         /**
-         * If `true`, the call becomes a no-op when no dehydration key is cached
+         * If `true`, the call becomes a no-op when no pickle key is cached
          * locally.
          */onlyIfKeyCached: Bool = false) {
         self.createNewKey = createNewKey
@@ -36475,7 +36393,7 @@ enum DehydratedDeviceError: Swift.Error, Equatable, Hashable, Foundation.Localiz
     case NotLoggedIn(message: String)
     
     /**
-     * The supplied base64-encoded dehydration key did not decode to 32 bytes.
+     * The supplied base64-encoded pickle key did not decode to 32 bytes.
      */
     case InvalidPickleKey(message: String)
     
@@ -36600,7 +36518,7 @@ public enum DehydratedDeviceEvent: Equatable, Hashable {
      */
     case deleted
     /**
-     * A dehydration key was cached in the local crypto store.
+     * A pickle key was cached in the local crypto store.
      */
     case keyCached
     /**
@@ -55225,49 +55143,49 @@ public func FfiConverterCallbackInterfaceRoomListServiceSyncIndicatorListener_lo
 
 
 /**
- * A listener for the updates of a room's members, registered with
- * [`Room::subscribe_to_members_updates`].
+ * A listener for the changes of a room's members, registered with
+ * [`Room::subscribe_to_members_changes`].
  */
-public protocol RoomMembersUpdatesListener: AnyObject, Sendable {
+public protocol RoomMembersChangesListener: AnyObject, Sendable {
     
-    func onUpdate() 
+    func onChange() 
     
 }
 
 
 // Put the implementation in a struct so we don't pollute the top-level namespace
-fileprivate struct UniffiCallbackInterfaceRoomMembersUpdatesListener {
+fileprivate struct UniffiCallbackInterfaceRoomMembersChangesListener {
 
     // Create the VTable using a series of closures.
     // Swift automatically converts these into C callback functions.
     //
     // Store the vtable directly.
-    static let vtable: UniffiVTableCallbackInterfaceRoomMembersUpdatesListener = UniffiVTableCallbackInterfaceRoomMembersUpdatesListener(
+    static let vtable: UniffiVTableCallbackInterfaceRoomMembersChangesListener = UniffiVTableCallbackInterfaceRoomMembersChangesListener(
         uniffiFree: { (uniffiHandle: UInt64) -> () in
             do {
-                try FfiConverterCallbackInterfaceRoomMembersUpdatesListener.handleMap.remove(handle: uniffiHandle)
+                try FfiConverterCallbackInterfaceRoomMembersChangesListener.handleMap.remove(handle: uniffiHandle)
             } catch {
-                print("Uniffi callback interface RoomMembersUpdatesListener: handle missing in uniffiFree")
+                print("Uniffi callback interface RoomMembersChangesListener: handle missing in uniffiFree")
             }
         },
         uniffiClone: { (uniffiHandle: UInt64) -> UInt64 in
             do {
-                return try FfiConverterCallbackInterfaceRoomMembersUpdatesListener.handleMap.clone(handle: uniffiHandle)
+                return try FfiConverterCallbackInterfaceRoomMembersChangesListener.handleMap.clone(handle: uniffiHandle)
             } catch {
-                fatalError("Uniffi callback interface RoomMembersUpdatesListener: handle missing in uniffiClone")
+                fatalError("Uniffi callback interface RoomMembersChangesListener: handle missing in uniffiClone")
             }
         },
-        onUpdate: { (
+        onChange: { (
             uniffiHandle: UInt64,
             uniffiOutReturn: UnsafeMutableRawPointer,
             uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
         ) in
             let makeCall = {
                 () throws -> () in
-                guard let uniffiObj = try? FfiConverterCallbackInterfaceRoomMembersUpdatesListener.handleMap.get(handle: uniffiHandle) else {
+                guard let uniffiObj = try? FfiConverterCallbackInterfaceRoomMembersChangesListener.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
                 }
-                return uniffiObj.onUpdate(
+                return uniffiObj.onChange(
                 )
             }
 
@@ -55287,30 +55205,30 @@ fileprivate struct UniffiCallbackInterfaceRoomMembersUpdatesListener {
     // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
     // This is safe because the pointee is initialized once during static init
     // and never mutated by either side of the FFI.  Its fields are C function pointers.
-    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceRoomMembersUpdatesListener> = {
-        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceRoomMembersUpdatesListener>.allocate(capacity: 1)
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceRoomMembersChangesListener> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceRoomMembersChangesListener>.allocate(capacity: 1)
         ptr.initialize(to: vtable)
         return UnsafePointer(ptr)
     }()
 }
 
-private func uniffiCallbackInitRoomMembersUpdatesListener() {
-    uniffi_matrix_sdk_ffi_fn_init_callback_vtable_roommembersupdateslistener(UniffiCallbackInterfaceRoomMembersUpdatesListener.vtablePtr)
+private func uniffiCallbackInitRoomMembersChangesListener() {
+    uniffi_matrix_sdk_ffi_fn_init_callback_vtable_roommemberschangeslistener(UniffiCallbackInterfaceRoomMembersChangesListener.vtablePtr)
 }
 
 // FfiConverter protocol for callback interfaces
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-fileprivate struct FfiConverterCallbackInterfaceRoomMembersUpdatesListener {
-    fileprivate static let handleMap = UniffiHandleMap<RoomMembersUpdatesListener>()
+fileprivate struct FfiConverterCallbackInterfaceRoomMembersChangesListener {
+    fileprivate static let handleMap = UniffiHandleMap<RoomMembersChangesListener>()
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-extension FfiConverterCallbackInterfaceRoomMembersUpdatesListener : FfiConverter {
-    typealias SwiftType = RoomMembersUpdatesListener
+extension FfiConverterCallbackInterfaceRoomMembersChangesListener : FfiConverter {
+    typealias SwiftType = RoomMembersChangesListener
     typealias FfiType = UInt64
 
 #if swift(>=5.8)
@@ -55347,15 +55265,15 @@ extension FfiConverterCallbackInterfaceRoomMembersUpdatesListener : FfiConverter
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterCallbackInterfaceRoomMembersUpdatesListener_lift(_ handle: UInt64) throws -> RoomMembersUpdatesListener {
-    return try FfiConverterCallbackInterfaceRoomMembersUpdatesListener.lift(handle)
+public func FfiConverterCallbackInterfaceRoomMembersChangesListener_lift(_ handle: UInt64) throws -> RoomMembersChangesListener {
+    return try FfiConverterCallbackInterfaceRoomMembersChangesListener.lift(handle)
 }
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterCallbackInterfaceRoomMembersUpdatesListener_lower(_ v: RoomMembersUpdatesListener) -> UInt64 {
-    return FfiConverterCallbackInterfaceRoomMembersUpdatesListener.lower(v)
+public func FfiConverterCallbackInterfaceRoomMembersChangesListener_lower(_ v: RoomMembersChangesListener) -> UInt64 {
+    return FfiConverterCallbackInterfaceRoomMembersChangesListener.lower(v)
 }
 
 
@@ -64045,9 +63963,6 @@ private let initializationResult: InitializationResult = {
     if (uniffi_matrix_sdk_ffi_checksum_method_client_get_media_thumbnail() != 39373) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_matrix_sdk_ffi_checksum_method_client_get_mutual_rooms() != 61044) {
-        return InitializationResult.apiChecksumMismatch
-    }
     if (uniffi_matrix_sdk_ffi_checksum_method_client_get_notification_settings() != 23861) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -64097,9 +64012,6 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_client_is_livekit_rtc_supported() != 40384) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_matrix_sdk_ffi_checksum_method_client_is_mutual_rooms_api_supported() != 18066) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_client_is_profiles_sliding_sync_extension_supported() != 2146) {
@@ -64465,7 +64377,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_matrix_sdk_ffi_checksum_method_clientbuilder_sqlite_store() != 59413) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_matrix_sdk_ffi_checksum_method_clientbuilder_system_is_memory_constrained() != 9454) {
+    if (uniffi_matrix_sdk_ffi_checksum_method_clientbuilder_system_is_memory_constrained() != 25170) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_clientbuilder_threads_enabled() != 10730) {
@@ -64486,7 +64398,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_matrix_sdk_ffi_checksum_method_encryption_backup_state_listener() != 47643) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_matrix_sdk_ffi_checksum_method_encryption_create_dehydrated_device() != 36404) {
+    if (uniffi_matrix_sdk_ffi_checksum_method_encryption_create_dehydrated_device() != 40440) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_encryption_curve25519_key() != 31520) {
@@ -64552,7 +64464,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_matrix_sdk_ffi_checksum_method_encryption_reset_recovery_key() != 28581) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_matrix_sdk_ffi_checksum_method_encryption_start_dehydrated_devices() != 10913) {
+    if (uniffi_matrix_sdk_ffi_checksum_method_encryption_start_dehydrated_devices() != 2412) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_encryption_stop_dehydrated_devices() != 55485) {
@@ -64598,6 +64510,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_useridentity_pin() != 54763) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_matrix_sdk_ffi_checksum_method_useridentity_verify() != 10161) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_useridentity_was_previously_verified() != 37423) {
@@ -65050,7 +64965,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_matrix_sdk_ffi_checksum_method_room_subscribe_to_knock_requests() != 30200) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_matrix_sdk_ffi_checksum_method_room_subscribe_to_members_updates() != 43909) {
+    if (uniffi_matrix_sdk_ffi_checksum_method_room_subscribe_to_members_changes() != 14134) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_room_subscribe_to_room_info_updates() != 21243) {
@@ -65435,6 +65350,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_sqlitestorebuilder_pool_max_size() != 11712) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_matrix_sdk_ffi_checksum_method_sqlitestorebuilder_system_is_memory_constrained() != 13762) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_syncservice_expire_sessions() != 7864) {
@@ -65839,7 +65757,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_matrix_sdk_ffi_checksum_method_roominfolistener_call() != 26634) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_matrix_sdk_ffi_checksum_method_roommembersupdateslistener_on_update() != 10141) {
+    if (uniffi_matrix_sdk_ffi_checksum_method_roommemberschangeslistener_on_change() != 17376) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_roomstateeventslistener_on_update() != 57215) {
@@ -65976,7 +65894,7 @@ private let initializationResult: InitializationResult = {
     uniffiCallbackInitRoomListLoadingStateListener()
     uniffiCallbackInitRoomListServiceStateListener()
     uniffiCallbackInitRoomListServiceSyncIndicatorListener()
-    uniffiCallbackInitRoomMembersUpdatesListener()
+    uniffiCallbackInitRoomMembersChangesListener()
     uniffiCallbackInitRoomMessageLikeEventsListener()
     uniffiCallbackInitRoomStateEventsListener()
     uniffiCallbackInitSearchServicePaginationStateListener()
