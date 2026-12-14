@@ -1457,6 +1457,13 @@ public protocol ClientProtocol: AnyObject, Sendable {
     func optimizeStores() async throws 
     
     /**
+     * Join registrations to locally verified signatures. Refresh the account's
+     * keys once per inventory, never once per device. Retain registrations
+     * without claiming trust when the key query or store is unavailable.
+     */
+    func ownDeviceInventory() async throws  -> [OwnDeviceInfo]
+    
+    /**
      * Pause the client for background suspension.
      *
      * This method:
@@ -1494,6 +1501,11 @@ public protocol ClientProtocol: AnyObject, Sendable {
     func registerNotificationHandler(listener: SyncNotificationListener) async 
     
     func removeAvatar() async throws 
+    
+    /**
+     * Remove one other device via the homeserver's password UIA flow.
+     */
+    func removeOtherDevice(deviceId: String, password: String) async throws 
     
     func reportUser(userId: String, reason: String) async throws 
     
@@ -3627,6 +3639,27 @@ open func optimizeStores()async throws   {
 }
     
     /**
+     * Join registrations to locally verified signatures. Refresh the account's
+     * keys once per inventory, never once per device. Retain registrations
+     * without claiming trust when the key query or store is unavailable.
+     */
+open func ownDeviceInventory()async throws  -> [OwnDeviceInfo]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_matrix_sdk_ffi_fn_method_client_own_device_inventory(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_matrix_sdk_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_matrix_sdk_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_matrix_sdk_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeOwnDeviceInfo.lift,
+            errorHandler: FfiConverterTypeClientError_lift
+        )
+}
+    
+    /**
      * Pause the client for background suspension.
      *
      * This method:
@@ -3698,6 +3731,25 @@ open func removeAvatar()async throws   {
             rustFutureFunc: {
                 uniffi_matrix_sdk_ffi_fn_method_client_remove_avatar(
                         self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_matrix_sdk_ffi_rust_future_poll_void,
+            completeFunc: ffi_matrix_sdk_ffi_rust_future_complete_void,
+            freeFunc: ffi_matrix_sdk_ffi_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeClientError_lift
+        )
+}
+    
+    /**
+     * Remove one other device via the homeserver's password UIA flow.
+     */
+open func removeOtherDevice(deviceId: String, password: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_matrix_sdk_ffi_fn_method_client_remove_other_device(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(deviceId),FfiConverterString.lower(password)
                 )
             },
             pollFunc: ffi_matrix_sdk_ffi_rust_future_poll_void,
@@ -17614,6 +17666,11 @@ public protocol SessionVerificationControllerProtocol: AnyObject, Sendable {
     func requestDeviceVerification() async throws 
     
     /**
+     * Start SAS with exactly one other device of our account.
+     */
+    func requestOwnDeviceVerification(deviceId: String) async throws 
+    
+    /**
      * Request verification for the given user
      */
     func requestUserVerification(userId: String) async throws 
@@ -17805,6 +17862,25 @@ open func requestDeviceVerification()async throws   {
             rustFutureFunc: {
                 uniffi_matrix_sdk_ffi_fn_method_sessionverificationcontroller_request_device_verification(
                         self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_matrix_sdk_ffi_rust_future_poll_void,
+            completeFunc: ffi_matrix_sdk_ffi_rust_future_complete_void,
+            freeFunc: ffi_matrix_sdk_ffi_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeClientError_lift
+        )
+}
+    
+    /**
+     * Start SAS with exactly one other device of our account.
+     */
+open func requestOwnDeviceVerification(deviceId: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_matrix_sdk_ffi_fn_method_sessionverificationcontroller_request_own_device_verification(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(deviceId)
                 )
             },
             pollFunc: ffi_matrix_sdk_ffi_rust_future_poll_void,
@@ -27232,6 +27308,68 @@ public func FfiConverterTypeOpenIdToken_lift(_ buf: RustBuffer) throws -> OpenId
 #endif
 public func FfiConverterTypeOpenIdToken_lower(_ value: OpenIdToken) -> RustBuffer {
     return FfiConverterTypeOpenIdToken.lower(value)
+}
+
+
+/**
+ * A registered device of the authenticated account. Missing crypto evidence
+ * is distinct from a device known to lack the owner's signature.
+ */
+public struct OwnDeviceInfo: Equatable, Hashable {
+    public var deviceId: String
+    public var lastSeenMs: UInt64?
+    public var signedByOwner: Bool?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(deviceId: String, lastSeenMs: UInt64?, signedByOwner: Bool?) {
+        self.deviceId = deviceId
+        self.lastSeenMs = lastSeenMs
+        self.signedByOwner = signedByOwner
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension OwnDeviceInfo: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeOwnDeviceInfo: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> OwnDeviceInfo {
+        return
+            try OwnDeviceInfo(
+                deviceId: FfiConverterString.read(from: &buf), 
+                lastSeenMs: FfiConverterOptionUInt64.read(from: &buf), 
+                signedByOwner: FfiConverterOptionBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: OwnDeviceInfo, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.deviceId, into: &buf)
+        FfiConverterOptionUInt64.write(value.lastSeenMs, into: &buf)
+        FfiConverterOptionBool.write(value.signedByOwner, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOwnDeviceInfo_lift(_ buf: RustBuffer) throws -> OwnDeviceInfo {
+    return try FfiConverterTypeOwnDeviceInfo.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeOwnDeviceInfo_lower(_ value: OwnDeviceInfo) -> RustBuffer {
+    return FfiConverterTypeOwnDeviceInfo.lower(value)
 }
 
 
@@ -61851,6 +61989,31 @@ fileprivate struct FfiConverterSequenceTypeNotificationItemsRequest: FfiConverte
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypeOwnDeviceInfo: FfiConverterRustBuffer {
+    typealias SwiftType = [OwnDeviceInfo]
+
+    public static func write(_ value: [OwnDeviceInfo], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypeOwnDeviceInfo.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [OwnDeviceInfo] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [OwnDeviceInfo]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypeOwnDeviceInfo.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypePatternedPushRule: FfiConverterRustBuffer {
     typealias SwiftType = [PatternedPushRule]
 
@@ -64080,6 +64243,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_matrix_sdk_ffi_checksum_method_client_optimize_stores() != 24510) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_matrix_sdk_ffi_checksum_method_client_own_device_inventory() != 20851) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_matrix_sdk_ffi_checksum_method_client_pause() != 8061) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -64087,6 +64253,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_client_remove_avatar() != 31550) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_matrix_sdk_ffi_checksum_method_client_remove_other_device() != 34928) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_client_report_user() != 41669) {
@@ -65245,6 +65414,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_sessionverificationcontroller_request_device_verification() != 1050) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_matrix_sdk_ffi_checksum_method_sessionverificationcontroller_request_own_device_verification() != 38446) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_sessionverificationcontroller_request_user_verification() != 35126) {
