@@ -876,6 +876,77 @@ public func FfiConverterTypeRoomPowerLevelChanges_lower(_ value: RoomPowerLevelC
 
 
 /**
+ * What this client's synced account data says about recovery secrets.
+ */
+public struct SecretStorageStatus: Equatable, Hashable {
+    /**
+     * The default secret storage key ID, if one is configured.
+     */
+    public var defaultKeyId: String?
+    /**
+     * All three cross-signing secrets and the backup key have encrypted
+     * entries for this default. This does not verify their plaintext.
+     */
+    public var ready: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * The default secret storage key ID, if one is configured.
+         */defaultKeyId: String?, 
+        /**
+         * All three cross-signing secrets and the backup key have encrypted
+         * entries for this default. This does not verify their plaintext.
+         */ready: Bool) {
+        self.defaultKeyId = defaultKeyId
+        self.ready = ready
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension SecretStorageStatus: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeSecretStorageStatus: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SecretStorageStatus {
+        return
+            try SecretStorageStatus(
+                defaultKeyId: FfiConverterOptionString.read(from: &buf), 
+                ready: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: SecretStorageStatus, into buf: inout [UInt8]) {
+        FfiConverterOptionString.write(value.defaultKeyId, into: &buf)
+        FfiConverterBool.write(value.ready, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSecretStorageStatus_lift(_ buf: RustBuffer) throws -> SecretStorageStatus {
+    return try FfiConverterTypeSecretStorageStatus.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeSecretStorageStatus_lower(_ value: SecretStorageStatus) -> RustBuffer {
+    return FfiConverterTypeSecretStorageStatus.lower(value)
+}
+
+
+/**
  * Information about the server vendor obtained from the federation API.
  */
 public struct ServerVendorInfo: Equatable, Hashable {
