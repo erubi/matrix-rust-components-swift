@@ -29443,6 +29443,12 @@ public struct RoomInfo {
      */
     public var numUnreadMentions: UInt64
     /**
+     * When the newest message was sent. A message that isn't decrypted yet
+     * counts, and an edited one keeps the time it was first sent. Messages
+     * still in the send queue don't count.
+     */
+    public var latestMessageTimestamp: Timestamp?
+    /**
      * The currently pinned event ids.
      */
     public var pinnedEventIds: [String]
@@ -29512,6 +29518,11 @@ public struct RoomInfo {
          * notification settings.
          */numUnreadMentions: UInt64, 
         /**
+         * When the newest message was sent. A message that isn't decrypted yet
+         * counts, and an edited one keeps the time it was first sent. Messages
+         * still in the send queue don't count.
+         */latestMessageTimestamp: Timestamp?, 
+        /**
          * The currently pinned event ids.
          */pinnedEventIds: [String], 
         /**
@@ -29566,6 +29577,7 @@ public struct RoomInfo {
         self.numUnreadMessages = numUnreadMessages
         self.numUnreadNotifications = numUnreadNotifications
         self.numUnreadMentions = numUnreadMentions
+        self.latestMessageTimestamp = latestMessageTimestamp
         self.pinnedEventIds = pinnedEventIds
         self.joinRule = joinRule
         self.historyVisibility = historyVisibility
@@ -29624,6 +29636,7 @@ public struct FfiConverterTypeRoomInfo: FfiConverterRustBuffer {
                 numUnreadMessages: FfiConverterUInt64.read(from: &buf), 
                 numUnreadNotifications: FfiConverterUInt64.read(from: &buf), 
                 numUnreadMentions: FfiConverterUInt64.read(from: &buf), 
+                latestMessageTimestamp: FfiConverterOptionTypeTimestamp.read(from: &buf), 
                 pinnedEventIds: FfiConverterSequenceString.read(from: &buf), 
                 joinRule: FfiConverterOptionTypeJoinRule.read(from: &buf), 
                 historyVisibility: FfiConverterTypeRoomHistoryVisibility.read(from: &buf), 
@@ -29668,6 +29681,7 @@ public struct FfiConverterTypeRoomInfo: FfiConverterRustBuffer {
         FfiConverterUInt64.write(value.numUnreadMessages, into: &buf)
         FfiConverterUInt64.write(value.numUnreadNotifications, into: &buf)
         FfiConverterUInt64.write(value.numUnreadMentions, into: &buf)
+        FfiConverterOptionTypeTimestamp.write(value.latestMessageTimestamp, into: &buf)
         FfiConverterSequenceString.write(value.pinnedEventIds, into: &buf)
         FfiConverterOptionTypeJoinRule.write(value.joinRule, into: &buf)
         FfiConverterTypeRoomHistoryVisibility.write(value.historyVisibility, into: &buf)
