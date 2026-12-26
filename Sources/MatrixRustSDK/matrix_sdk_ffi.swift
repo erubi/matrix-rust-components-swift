@@ -1470,13 +1470,6 @@ public protocol ClientProtocol: AnyObject, Sendable {
     func optimizeStores() async throws 
     
     /**
-     * Join registrations to locally verified signatures. Refresh the account's
-     * keys once per inventory, never once per device. Retain registrations
-     * without claiming trust when the key query or store is unavailable.
-     */
-    func ownDeviceInventory() async throws  -> [OwnDeviceInfo]
-    
-    /**
      * Pause the client for background suspension.
      *
      * This method:
@@ -1514,11 +1507,6 @@ public protocol ClientProtocol: AnyObject, Sendable {
     func registerNotificationHandler(listener: SyncNotificationListener) async 
     
     func removeAvatar() async throws 
-    
-    /**
-     * Remove one other device via the homeserver's password UIA flow.
-     */
-    func removeOtherDevice(deviceId: String, password: String) async throws 
     
     func reportUser(userId: String, reason: String) async throws 
     
@@ -2006,6 +1994,18 @@ public protocol ClientProtocol: AnyObject, Sendable {
      * `io.element.recent_emoji` global account data.
      */
     func getRecentEmojis() async throws  -> [RecentEmoji]
+    
+    /**
+     * Join registrations to locally verified signatures. Refresh the account's
+     * keys once per inventory, never once per device. Retain registrations
+     * without claiming trust when the key query or store is unavailable.
+     */
+    func ownDeviceInventory() async throws  -> [OwnDeviceInfo]
+    
+    /**
+     * Remove one other device via the homeserver's password UIA flow.
+     */
+    func removeOtherDevice(deviceId: String, password: String) async throws 
     
     /**
      * Create a search service.
@@ -3693,27 +3693,6 @@ open func optimizeStores()async throws   {
 }
     
     /**
-     * Join registrations to locally verified signatures. Refresh the account's
-     * keys once per inventory, never once per device. Retain registrations
-     * without claiming trust when the key query or store is unavailable.
-     */
-open func ownDeviceInventory()async throws  -> [OwnDeviceInfo]  {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_matrix_sdk_ffi_fn_method_client_own_device_inventory(
-                        self.uniffiCloneHandle()
-                )
-            },
-            pollFunc: ffi_matrix_sdk_ffi_rust_future_poll_rust_buffer,
-            completeFunc: ffi_matrix_sdk_ffi_rust_future_complete_rust_buffer,
-            freeFunc: ffi_matrix_sdk_ffi_rust_future_free_rust_buffer,
-            liftFunc: FfiConverterSequenceTypeOwnDeviceInfo.lift,
-            errorHandler: FfiConverterTypeClientError_lift
-        )
-}
-    
-    /**
      * Pause the client for background suspension.
      *
      * This method:
@@ -3785,25 +3764,6 @@ open func removeAvatar()async throws   {
             rustFutureFunc: {
                 uniffi_matrix_sdk_ffi_fn_method_client_remove_avatar(
                         self.uniffiCloneHandle()
-                )
-            },
-            pollFunc: ffi_matrix_sdk_ffi_rust_future_poll_void,
-            completeFunc: ffi_matrix_sdk_ffi_rust_future_complete_void,
-            freeFunc: ffi_matrix_sdk_ffi_rust_future_free_void,
-            liftFunc: { $0 },
-            errorHandler: FfiConverterTypeClientError_lift
-        )
-}
-    
-    /**
-     * Remove one other device via the homeserver's password UIA flow.
-     */
-open func removeOtherDevice(deviceId: String, password: String)async throws   {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_matrix_sdk_ffi_fn_method_client_remove_other_device(
-                        self.uniffiCloneHandle(),FfiConverterString.lower(deviceId),FfiConverterString.lower(password)
                 )
             },
             pollFunc: ffi_matrix_sdk_ffi_rust_future_poll_void,
@@ -5053,6 +5013,46 @@ open func getRecentEmojis()async throws  -> [RecentEmoji]  {
             completeFunc: ffi_matrix_sdk_ffi_rust_future_complete_rust_buffer,
             freeFunc: ffi_matrix_sdk_ffi_rust_future_free_rust_buffer,
             liftFunc: FfiConverterSequenceTypeRecentEmoji.lift,
+            errorHandler: FfiConverterTypeClientError_lift
+        )
+}
+    
+    /**
+     * Join registrations to locally verified signatures. Refresh the account's
+     * keys once per inventory, never once per device. Retain registrations
+     * without claiming trust when the key query or store is unavailable.
+     */
+open func ownDeviceInventory()async throws  -> [OwnDeviceInfo]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_matrix_sdk_ffi_fn_method_client_own_device_inventory(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_matrix_sdk_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_matrix_sdk_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_matrix_sdk_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeOwnDeviceInfo.lift,
+            errorHandler: FfiConverterTypeClientError_lift
+        )
+}
+    
+    /**
+     * Remove one other device via the homeserver's password UIA flow.
+     */
+open func removeOtherDevice(deviceId: String, password: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_matrix_sdk_ffi_fn_method_client_remove_other_device(
+                        self.uniffiCloneHandle(),FfiConverterString.lower(deviceId),FfiConverterString.lower(password)
+                )
+            },
+            pollFunc: ffi_matrix_sdk_ffi_rust_future_poll_void,
+            completeFunc: ffi_matrix_sdk_ffi_rust_future_complete_void,
+            freeFunc: ffi_matrix_sdk_ffi_rust_future_free_void,
+            liftFunc: { $0 },
             errorHandler: FfiConverterTypeClientError_lift
         )
 }
@@ -6330,12 +6330,6 @@ public protocol EncryptionProtocol: AnyObject, Sendable {
     func resetRecoveryKey() async throws  -> String
     
     /**
-     * Check the synced export of cross-signing secrets and the backup key.
-     * This neither decrypts secrets nor changes the backup.
-     */
-    func secretStorageStatus() async throws  -> SecretStorageStatus
-    
-    /**
      * Start using dehydrated devices for this client, resolving the
      * dehydration key through Secret Storage and scheduling weekly
      * rotation.
@@ -6354,11 +6348,6 @@ public protocol EncryptionProtocol: AnyObject, Sendable {
      * [`Encryption::delete_dehydrated_device`] to remove them.
      */
     func stopDehydratedDevices() 
-    
-    /**
-     * The default secret storage key ID from local sync, if set.
-     */
-    func syncedDefaultKeyId() async throws  -> String?
     
     /**
      * Get the E2EE identity of a user.
@@ -6392,6 +6381,17 @@ public protocol EncryptionProtocol: AnyObject, Sendable {
      * was running in the background.
      */
     func waitForE2eeInitializationTasks() async 
+    
+    /**
+     * Check the synced export of cross-signing secrets and the backup key.
+     * This neither decrypts secrets nor changes the backup.
+     */
+    func secretStorageStatus() async throws  -> SecretStorageStatus
+    
+    /**
+     * The default secret storage key ID from local sync, if set.
+     */
+    func syncedDefaultKeyId() async throws  -> String?
     
 }
 open class Encryption: EncryptionProtocol, @unchecked Sendable {
@@ -6920,26 +6920,6 @@ open func resetRecoveryKey()async throws  -> String  {
 }
     
     /**
-     * Check the synced export of cross-signing secrets and the backup key.
-     * This neither decrypts secrets nor changes the backup.
-     */
-open func secretStorageStatus()async throws  -> SecretStorageStatus  {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_matrix_sdk_ffi_fn_method_encryption_secret_storage_status(
-                        self.uniffiCloneHandle()
-                )
-            },
-            pollFunc: ffi_matrix_sdk_ffi_rust_future_poll_rust_buffer,
-            completeFunc: ffi_matrix_sdk_ffi_rust_future_complete_rust_buffer,
-            freeFunc: ffi_matrix_sdk_ffi_rust_future_free_rust_buffer,
-            liftFunc: FfiConverterTypeSecretStorageStatus_lift,
-            errorHandler: FfiConverterTypeClientError_lift
-        )
-}
-    
-    /**
      * Start using dehydrated devices for this client, resolving the
      * dehydration key through Secret Storage and scheduling weekly
      * rotation.
@@ -6977,25 +6957,6 @@ open func stopDehydratedDevices()  {try! rustCall() {
             self.uniffiCloneHandle(),uniffiCallStatus
     )
 }
-}
-    
-    /**
-     * The default secret storage key ID from local sync, if set.
-     */
-open func syncedDefaultKeyId()async throws  -> String?  {
-    return
-        try  await uniffiRustCallAsync(
-            rustFutureFunc: {
-                uniffi_matrix_sdk_ffi_fn_method_encryption_synced_default_key_id(
-                        self.uniffiCloneHandle()
-                )
-            },
-            pollFunc: ffi_matrix_sdk_ffi_rust_future_poll_rust_buffer,
-            completeFunc: ffi_matrix_sdk_ffi_rust_future_complete_rust_buffer,
-            freeFunc: ffi_matrix_sdk_ffi_rust_future_free_rust_buffer,
-            liftFunc: FfiConverterOptionString.lift,
-            errorHandler: FfiConverterTypeClientError_lift
-        )
 }
     
     /**
@@ -7086,6 +7047,45 @@ open func waitForE2eeInitializationTasks()async   {
             liftFunc: { $0 },
             errorHandler: nil
             
+        )
+}
+    
+    /**
+     * Check the synced export of cross-signing secrets and the backup key.
+     * This neither decrypts secrets nor changes the backup.
+     */
+open func secretStorageStatus()async throws  -> SecretStorageStatus  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_matrix_sdk_ffi_fn_method_encryption_secret_storage_status(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_matrix_sdk_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_matrix_sdk_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_matrix_sdk_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeSecretStorageStatus_lift,
+            errorHandler: FfiConverterTypeClientError_lift
+        )
+}
+    
+    /**
+     * The default secret storage key ID from local sync, if set.
+     */
+open func syncedDefaultKeyId()async throws  -> String?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_matrix_sdk_ffi_fn_method_encryption_synced_default_key_id(
+                        self.uniffiCloneHandle()
+                )
+            },
+            pollFunc: ffi_matrix_sdk_ffi_rust_future_poll_rust_buffer,
+            completeFunc: ffi_matrix_sdk_ffi_rust_future_complete_rust_buffer,
+            freeFunc: ffi_matrix_sdk_ffi_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionString.lift,
+            errorHandler: FfiConverterTypeClientError_lift
         )
 }
     
@@ -64431,9 +64431,6 @@ private let initializationResult: InitializationResult = {
     if (uniffi_matrix_sdk_ffi_checksum_method_client_optimize_stores() != 24510) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_matrix_sdk_ffi_checksum_method_client_own_device_inventory() != 20851) {
-        return InitializationResult.apiChecksumMismatch
-    }
     if (uniffi_matrix_sdk_ffi_checksum_method_client_pause() != 8061) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -64441,9 +64438,6 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_client_remove_avatar() != 31550) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_matrix_sdk_ffi_checksum_method_client_remove_other_device() != 34928) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_client_report_user() != 41669) {
@@ -64630,6 +64624,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_client_get_recent_emojis() != 3907) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_matrix_sdk_ffi_checksum_method_client_own_device_inventory() != 22804) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_matrix_sdk_ffi_checksum_method_client_remove_other_device() != 20413) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_client_search_service() != 53836) {
@@ -64821,16 +64821,10 @@ private let initializationResult: InitializationResult = {
     if (uniffi_matrix_sdk_ffi_checksum_method_encryption_reset_recovery_key() != 28581) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_matrix_sdk_ffi_checksum_method_encryption_secret_storage_status() != 17836) {
-        return InitializationResult.apiChecksumMismatch
-    }
     if (uniffi_matrix_sdk_ffi_checksum_method_encryption_start_dehydrated_devices() != 10913) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_encryption_stop_dehydrated_devices() != 55485) {
-        return InitializationResult.apiChecksumMismatch
-    }
-    if (uniffi_matrix_sdk_ffi_checksum_method_encryption_synced_default_key_id() != 49891) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_encryption_user_identity() != 18228) {
@@ -64846,6 +64840,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_encryption_wait_for_e2ee_initialization_tasks() != 51060) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_matrix_sdk_ffi_checksum_method_encryption_secret_storage_status() != 13124) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_matrix_sdk_ffi_checksum_method_encryption_synced_default_key_id() != 8067) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_matrix_sdk_ffi_checksum_method_identityresethandle_auth_type() != 18545) {
